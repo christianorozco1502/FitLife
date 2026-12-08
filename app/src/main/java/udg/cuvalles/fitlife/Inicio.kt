@@ -58,14 +58,18 @@ fun Inicio(navController: NavController) {
         Spacer(modifier = Modifier.height(15.dp))
 
         OutlinedButton(
-            onClick = { },
+            onClick = {
+                navController.navigate("favoritos")
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Favoritos")
         }
 
         OutlinedButton(
-            onClick = { },
+            onClick = {
+                navController.navigate("perfil")
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Perfil")
@@ -74,7 +78,9 @@ fun Inicio(navController: NavController) {
         Spacer(modifier = Modifier.weight(1f))
 
         TextButton(
-            onClick = { navController.popBackStack() }
+            onClick = {
+                navController.popBackStack()
+            }
         ) {
             Text("Cerrar sesión")
         }

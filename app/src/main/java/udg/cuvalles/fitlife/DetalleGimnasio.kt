@@ -1,10 +1,17 @@
 package udg.cuvalles.fitlife
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,9 +25,20 @@ fun DetalleGimnasio(
     horario: String
 ) {
 
+    val context = LocalContext.current
+
+    val datos = context.getSharedPreferences(
+        "Favoritos", Context.MODE_PRIVATE
+    )
+
+    var favorito by remember {
+        mutableStateOf(datos.getBoolean(nombre, false))
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
 
@@ -93,14 +111,104 @@ fun DetalleGimnasio(
 
         Text("Buenas instalaciones y ambiente agradable.")
 
-        Spacer(modifier = Modifier.height(30.dp))
+        TextButton(
+            onClick = {
+                navController.navigate(
+                    "resenas/${Uri.encode(nombre)}"
+                )
+            }
+        ) {
+            Text(
+                text = "Ver reseñas",
+                color = Color(0xFF409526)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(15.dp))
 
         Button(
-            onClick = { navController.popBackStack() },
+            onClick = {
+
+                if (favorito) {
+
+                    favorito = false
+
+                    datos.edit()
+                        .putBoolean(nombre, false)
+                        .apply()
+
+                    Toast.makeText(
+                        context,
+                        "Eliminado de favoritos",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                } else {
+
+                    favorito = true
+
+                    datos.edit()
+                        .putBoolean(nombre, true)
+                        .apply()
+
+                    Toast.makeText(
+                        context,
+                        "Agregado a favoritos",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF409526)
             )
+        ) {
+
+            if (favorito) {
+                Text("Quitar de favoritos")
+            } else {
+                Text("Agregar a favoritos")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Button(
+            onClick = {
+
+                val mensaje = "Gimnasio: $nombre\n" +
+                        "Precio: $precio\n" +
+                        "Horario: $horario\n" +
+                        "Descubre más en FitLife."
+
+                val intent = Intent(Intent.ACTION_SEND)
+
+                intent.type = "text/plain"
+
+                intent.putExtra(Intent.EXTRA_TEXT, mensaje)
+
+                context.startActivity(
+                    Intent.createChooser(
+                        intent,
+                        "Compartir gimnasio"
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF409526)
+            )
+        ) {
+            Text("Compartir gimnasio")
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = {
+                navController.popBackStack()
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text("Regresar")
         }
