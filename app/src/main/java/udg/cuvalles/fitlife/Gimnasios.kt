@@ -1,6 +1,7 @@
-
 package udg.cuvalles.fitlife
 
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,17 +9,28 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import android.net.Uri
 
 data class Gimnasio(
     val nombre: String,
     val precio: String,
     val horario: String
 )
+
+fun imagenGimnasio(nombre: String): Int {
+    return when (nombre) {
+        "Power Gym" -> R.drawable.power_gym
+        "Fit Center" -> R.drawable.fit_center
+        "Zona Fitness" -> R.drawable.zona_fitness
+        "Energy Gym" -> R.drawable.energy_gym
+        else -> R.drawable.logo_fitlife
+    }
+}
 
 @Composable
 fun Gimnasios(navController: NavController) {
@@ -82,6 +94,17 @@ fun Gimnasios(navController: NavController) {
                         containerColor = Color(0xFFA2E87F)
                     )
                 ) {
+
+                    Image(
+                        painter = painterResource(
+                            id = imagenGimnasio(gimnasio.nombre)
+                        ),
+                        contentDescription = gimnasio.nombre,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentScale = ContentScale.Crop
+                    )
 
                     Column(
                         modifier = Modifier.padding(20.dp)

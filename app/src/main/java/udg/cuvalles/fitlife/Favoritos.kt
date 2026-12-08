@@ -1,8 +1,11 @@
+
 package udg.cuvalles.fitlife
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,7 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,8 +26,15 @@ fun Favoritos(navController: NavController) {
 
     val context = LocalContext.current
 
+    val sesion = context.getSharedPreferences(
+        "FitLife", Context.MODE_PRIVATE
+    )
+
+    val correoUsuario = sesion.getString("correo", "") ?: ""
+
     val datos = context.getSharedPreferences(
-        "Favoritos", Context.MODE_PRIVATE
+        "Favoritos_$correoUsuario",
+        Context.MODE_PRIVATE
     )
 
     val gimnasios = listOf(
@@ -32,12 +44,35 @@ fun Favoritos(navController: NavController) {
         Gimnasio("Energy Gym", "$500 al mes", "5:00 am - 10:00 pm")
     )
 
-    var favoritos by remember {
+    var favoritos by remember(correoUsuario) {
         mutableStateOf(
             gimnasios.filter {
-                datos.getBoolean(it.nombre, false)
+                correoUsuario.isNotBlank() &&
+                        datos.getBoolean(it.nombre, false)
             }
         )
+    }
+
+    DisposableEffect(datos) {
+
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+
+            favoritos = gimnasios.filter {
+                correoUsuario.isNotBlank() &&
+                        datos.getBoolean(it.nombre, false)
+            }
+        }
+
+        datos.registerOnSharedPreferenceChangeListener(listener)
+
+        favoritos = gimnasios.filter {
+            correoUsuario.isNotBlank() &&
+                    datos.getBoolean(it.nombre, false)
+        }
+
+        onDispose {
+            datos.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
 
     Column(
@@ -68,7 +103,10 @@ fun Favoritos(navController: NavController) {
             verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
 
-            items(favoritos) { gimnasio ->
+            items(
+                items = favoritos,
+                key = { it.nombre }
+            ) { gimnasio ->
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -76,6 +114,17 @@ fun Favoritos(navController: NavController) {
                         containerColor = Color(0xFFA2E87F)
                     )
                 ) {
+
+                    Image(
+                        painter = painterResource(
+                            id = imagenGimnasio(gimnasio.nombre)
+                        ),
+                        contentDescription = gimnasio.nombre,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentScale = ContentScale.Crop
+                    )
 
                     Column(
                         modifier = Modifier.padding(20.dp)
@@ -117,7 +166,7 @@ fun Favoritos(navController: NavController) {
                             onClick = {
 
                                 datos.edit()
-                                    .putBoolean(gimnasio.nombre, false)
+                                    .remove(gimnasio.nombre)
                                     .apply()
 
                                 favoritos = gimnasios.filter {

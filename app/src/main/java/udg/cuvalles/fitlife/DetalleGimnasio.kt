@@ -1,17 +1,23 @@
+
 package udg.cuvalles.fitlife
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,11 +33,18 @@ fun DetalleGimnasio(
 
     val context = LocalContext.current
 
-    val datos = context.getSharedPreferences(
-        "Favoritos", Context.MODE_PRIVATE
+    val sesion = context.getSharedPreferences(
+        "FitLife", Context.MODE_PRIVATE
     )
 
-    var favorito by remember {
+    val correoUsuario = sesion.getString("correo", "") ?: ""
+
+    val datos = context.getSharedPreferences(
+        "Favoritos_$correoUsuario",
+        Context.MODE_PRIVATE
+    )
+
+    var favorito by remember(correoUsuario, nombre) {
         mutableStateOf(datos.getBoolean(nombre, false))
     }
 
@@ -49,6 +62,20 @@ fun DetalleGimnasio(
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF409526)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Image(
+            painter = painterResource(
+                id = imagenGimnasio(nombre)
+            ),
+            contentDescription = nombre,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .clip(RoundedCornerShape(16.dp)),
+            contentScale = ContentScale.Crop
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -134,7 +161,7 @@ fun DetalleGimnasio(
                     favorito = false
 
                     datos.edit()
-                        .putBoolean(nombre, false)
+                        .remove(nombre)
                         .apply()
 
                     Toast.makeText(
@@ -158,6 +185,7 @@ fun DetalleGimnasio(
                     ).show()
                 }
             },
+            enabled = correoUsuario.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF409526)
