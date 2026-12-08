@@ -32,6 +32,7 @@ fun DetalleGimnasio(
 ) {
 
     val context = LocalContext.current
+    val verde = Color(0xFF409526)
 
     val sesion = context.getSharedPreferences(
         "FitLife", Context.MODE_PRIVATE
@@ -48,6 +49,18 @@ fun DetalleGimnasio(
         mutableStateOf(datos.getBoolean(nombre, false))
     }
 
+    val cambios = observarResenas()
+
+    val resenas = remember(nombre, cambios) {
+        DatosResenas.obtener(context, nombre)
+    }
+
+    val promedio = if (resenas.isEmpty()) {
+        0.0
+    } else {
+        resenas.map { it.estrellas }.average()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -61,7 +74,7 @@ fun DetalleGimnasio(
             text = nombre,
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF409526)
+            color = verde
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -99,7 +112,11 @@ fun DetalleGimnasio(
 
                 Spacer(modifier = Modifier.height(15.dp))
 
-                Text("Precio: $precio")
+                Text(
+                    text = precio,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -124,30 +141,62 @@ fun DetalleGimnasio(
 
         Spacer(modifier = Modifier.height(25.dp))
 
+        HorizontalDivider()
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         Text(
             text = "Valoración",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
 
+        Spacer(modifier = Modifier.height(10.dp))
+
         Text(
-            text = "★★★★☆ 4.0",
+            text = DatosResenas.textoPromedio(promedio),
             fontSize = 25.sp,
-            color = Color(0xFFFFB300)
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFB8860B)
         )
 
-        Text("Buenas instalaciones y ambiente agradable.")
+        Text("${resenas.size} reseñas de usuarios")
 
-        TextButton(
+        if (resenas.isEmpty()) {
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text("Este gimnasio todavía no tiene opiniones.")
+
+        } else {
+
+            Spacer(modifier = Modifier.height(15.dp))
+
+            val ultimaResena = resenas.first()
+
+            TarjetaResena(
+                usuario = ultimaResena.usuario,
+                estrellas = "★".repeat(ultimaResena.estrellas) +
+                        "☆".repeat(5 - ultimaResena.estrellas),
+                comentario = ultimaResena.comentario
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
             onClick = {
+
                 navController.navigate(
                     "resenas/${Uri.encode(nombre)}"
                 )
-            }
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
+
             Text(
-                text = "Ver reseñas",
-                color = Color(0xFF409526)
+                text = "Ver y escribir reseñas",
+                color = verde
             )
         }
 
@@ -188,15 +237,17 @@ fun DetalleGimnasio(
             enabled = correoUsuario.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF409526)
+                containerColor = verde
             )
         ) {
 
-            if (favorito) {
-                Text("Quitar de favoritos")
-            } else {
-                Text("Agregar a favoritos")
-            }
+            Text(
+                if (favorito) {
+                    "Quitar de favoritos"
+                } else {
+                    "Agregar a favoritos"
+                }
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -207,13 +258,17 @@ fun DetalleGimnasio(
                 val mensaje = "Gimnasio: $nombre\n" +
                         "Precio: $precio\n" +
                         "Horario: $horario\n" +
+                        "Valoración: ${DatosResenas.textoPromedio(promedio)}\n" +
                         "Descubre más en FitLife."
 
                 val intent = Intent(Intent.ACTION_SEND)
 
                 intent.type = "text/plain"
 
-                intent.putExtra(Intent.EXTRA_TEXT, mensaje)
+                intent.putExtra(
+                    Intent.EXTRA_TEXT,
+                    mensaje
+                )
 
                 context.startActivity(
                     Intent.createChooser(
@@ -224,9 +279,10 @@ fun DetalleGimnasio(
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF409526)
+                containerColor = verde
             )
         ) {
+
             Text("Compartir gimnasio")
         }
 
@@ -238,6 +294,7 @@ fun DetalleGimnasio(
             },
             modifier = Modifier.fillMaxWidth()
         ) {
+
             Text("Regresar")
         }
     }

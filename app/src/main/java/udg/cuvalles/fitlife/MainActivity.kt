@@ -31,9 +31,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
+
         setContent {
+
             MaterialTheme {
 
                 val navController = rememberNavController()
@@ -67,6 +71,10 @@ class MainActivity : ComponentActivity() {
                         Perfil(navController)
                     }
 
+                    composable("comparador") {
+                        Comparador(navController)
+                    }
+
                     composable("resenas/{nombre}") { entrada ->
 
                         val nombre = entrada.arguments
@@ -75,7 +83,9 @@ class MainActivity : ComponentActivity() {
                         Resenas(navController, nombre)
                     }
 
-                    composable("detalle/{nombre}/{precio}/{horario}") { entrada ->
+                    composable(
+                        "detalle/{nombre}/{precio}/{horario}"
+                    ) { entrada ->
 
                         val nombre = entrada.arguments
                             ?.getString("nombre") ?: ""
@@ -105,9 +115,17 @@ fun Login(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var correo by remember { mutableStateOf("") }
-    var contrasena by remember { mutableStateOf("") }
-    var iniciandoSesion by remember { mutableStateOf(false) }
+    var correo by remember {
+        mutableStateOf("")
+    }
+
+    var contrasena by remember {
+        mutableStateOf("")
+    }
+
+    var iniciandoSesion by remember {
+        mutableStateOf(false)
+    }
 
     Column(
         modifier = Modifier
@@ -139,8 +157,12 @@ fun Login(navController: NavController) {
 
         OutlinedTextField(
             value = correo,
-            onValueChange = { correo = it },
-            label = { Text("Correo electrónico") },
+            onValueChange = {
+                correo = it
+            },
+            label = {
+                Text("Correo electrónico")
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             enabled = !iniciandoSesion,
@@ -153,8 +175,12 @@ fun Login(navController: NavController) {
 
         OutlinedTextField(
             value = contrasena,
-            onValueChange = { contrasena = it },
-            label = { Text("Contraseña") },
+            onValueChange = {
+                contrasena = it
+            },
+            label = {
+                Text("Contraseña")
+            },
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -177,7 +203,8 @@ fun Login(navController: NavController) {
                         Toast.LENGTH_SHORT
                     ).show()
 
-                } else if (!android.util.Patterns.EMAIL_ADDRESS
+                } else if (
+                    !android.util.Patterns.EMAIL_ADDRESS
                         .matcher(correo.trim()).matches()
                 ) {
 
@@ -198,14 +225,15 @@ fun Login(navController: NavController) {
 
                         try {
 
-                            val accesoCorrecto = withContext(Dispatchers.IO) {
+                            val accesoCorrecto =
+                                withContext(Dispatchers.IO) {
 
-                                Usuarios.iniciarSesion(
-                                    context,
-                                    correoIngresado,
-                                    contrasenaIngresada
-                                )
-                            }
+                                    Usuarios.iniciarSesion(
+                                        context,
+                                        correoIngresado,
+                                        contrasenaIngresada
+                                    )
+                                }
 
                             if (accesoCorrecto) {
 
@@ -218,9 +246,11 @@ fun Login(navController: NavController) {
                                 contrasena = ""
 
                                 navController.navigate("inicio") {
+
                                     popUpTo("login") {
                                         inclusive = true
                                     }
+
                                     launchSingleTop = true
                                 }
 
@@ -276,6 +306,7 @@ fun Login(navController: NavController) {
             },
             enabled = !iniciandoSesion
         ) {
+
             Text(
                 text = "Crear cuenta",
                 color = Color(0xFF409526)

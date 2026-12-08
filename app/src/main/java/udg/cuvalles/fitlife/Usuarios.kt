@@ -1,4 +1,3 @@
-
 package udg.cuvalles.fitlife
 
 import android.content.Context
@@ -16,6 +15,12 @@ object Usuarios {
     private fun almacenamiento(context: Context) =
         context.getSharedPreferences(
             "UsuariosFitLife",
+            Context.MODE_PRIVATE
+        )
+
+    private fun sesion(context: Context) =
+        context.getSharedPreferences(
+            "FitLife",
             Context.MODE_PRIVATE
         )
 
@@ -47,43 +52,25 @@ object Usuarios {
         )
 
         return try {
+
             SecretKeyFactory
                 .getInstance(algoritmo)
                 .generateSecret(especificacion)
                 .encoded
+
         } finally {
+
             especificacion.clearPassword()
         }
     }
 
-    fun existeUsuario(
-        context: Context,
-        correo: String
-    ): Boolean {
-
-        val correoNormalizado = normalizarCorreo(correo)
-
-        return correoNormalizado == "usuario@fitlife.com" ||
-                almacenamiento(context).contains(
-                    "usuario_$correoNormalizado"
-                )
-    }
-
-    @Synchronized
-    fun registrar(
-        context: Context,
-        nombre: String,
-        correo: String,
+    private fun protegerContrasena(
+        usuario: JSONObject,
         contrasena: String
-    ): Boolean {
-
-        val correoNormalizado = normalizarCorreo(correo)
-
-        if (existeUsuario(context, correoNormalizado)) {
-            return false
-        }
+    ) {
 
         val salt = ByteArray(16)
+
         SecureRandom().nextBytes(salt)
 
         val algoritmo = algoritmoCompatible()
@@ -103,62 +90,44 @@ object Usuarios {
             iteraciones
         )
 
-        val usuario = JSONObject().apply {
+        usuario.put("algoritmo", algoritmo)
+        usuario.put("iteraciones", iteraciones)
 
-            put("nombre", nombre.trim())
-            put("correo", correoNormalizado)
-            put("algoritmo", algoritmo)
-            put("iteraciones", iteraciones)
-
-            put(
-                "salt",
-                Base64.encodeToString(salt, Base64.NO_WRAP)
+        usuario.put(
+            "salt",
+            Base64.encodeToString(
+                salt,
+                Base64.NO_WRAP
             )
+        )
 
-            put(
-                "hash",
-                Base64.encodeToString(hash, Base64.NO_WRAP)
+        usuario.put(
+            "hash",
+            Base64.encodeToString(
+                hash,
+                Base64.NO_WRAP
             )
-        }
-
-        almacenamiento(context).edit()
-            .putString(
-                "usuario_$correoNormalizado",
-                usuario.toString()
-            )
-            .apply()
-
-        return true
+        )
     }
 
-    fun iniciarSesion(
+    private fun obtenerUsuario(
         context: Context,
-        correo: String,
-        contrasena: String
-    ): Boolean {
-
-        val correoNormalizado = normalizarCorreo(correo)
-
-        if (correoNormalizado == "usuario@fitlife.com" &&
-            contrasena == "123456"
-        ) {
-
-            guardarSesion(
-                context,
-                "Usuario FitLife",
-                correoNormalizado
-            )
-
-            return true
-        }
+        correo: String
+    ): JSONObject? {
 
         val informacion = almacenamiento(context)
             .getString(
-                "usuario_$correoNormalizado",
+                "usuario_${normalizarCorreo(correo)}",
                 null
-            ) ?: return false
+            ) ?: return null
 
-        val usuario = JSONObject(informacion)
+        return JSONObject(informacion)
+    }
+
+    private fun verificarContrasena(
+        usuario: JSONObject,
+        contrasena: String
+    ): Boolean {
 
         val algoritmo = usuario.optString(
             "algoritmo",
@@ -187,7 +156,93 @@ object Usuarios {
             iteraciones
         )
 
-        if (!MessageDigest.isEqual(hashGuardado, hashIngresado)) {
+        return MessageDigest.isEqual(
+            hashGuardado,
+            hashIngresado
+        )
+    }
+
+    fun existeUsuario(
+        context: Context,
+        correo: String
+    ): Boolean {
+
+        val correoNormalizado = normalizarCorreo(correo)
+
+        return correoNormalizado == "usuario@fitlife.com" ||
+                almacenamiento(context).contains(
+                    "usuario_$correoNormalizado"
+                )
+    }
+
+    @Synchronized
+    fun registrar(
+        context: Context,
+        nombre: String,
+        correo: String,
+        contrasena: String
+    ): Boolean {
+
+        val correoNormalizado = normalizarCorreo(correo)
+
+        if (
+            nombre.isBlank() ||
+            !android.util.Patterns.EMAIL_ADDRESS
+                .matcher(correoNormalizado).matches() ||
+            contrasena.length < 6 ||
+            existeUsuario(context, correoNormalizado)
+        ) {
+            return false
+        }
+
+        val usuario = JSONObject().apply {
+
+            put("nombre", nombre.trim())
+            put("correo", correoNormalizado)
+        }
+
+        protegerContrasena(
+            usuario,
+            contrasena
+        )
+
+        return almacenamiento(context).edit()
+            .putString(
+                "usuario_$correoNormalizado",
+                usuario.toString()
+            )
+            .commit()
+    }
+
+    @Synchronized
+    fun iniciarSesion(
+        context: Context,
+        correo: String,
+        contrasena: String
+    ): Boolean {
+
+        val correoNormalizado = normalizarCorreo(correo)
+
+        if (
+            correoNormalizado == "usuario@fitlife.com" &&
+            contrasena == "123456"
+        ) {
+
+            guardarSesion(
+                context,
+                "Usuario FitLife",
+                correoNormalizado
+            )
+
+            return true
+        }
+
+        val usuario = obtenerUsuario(
+            context,
+            correoNormalizado
+        ) ?: return false
+
+        if (!verificarContrasena(usuario, contrasena)) {
             return false
         }
 
@@ -200,32 +255,128 @@ object Usuarios {
         return true
     }
 
+    @Synchronized
+    fun actualizarNombre(
+        context: Context,
+        nuevoNombre: String
+    ): Boolean {
+
+        val datosSesion = sesion(context)
+
+        val correo = datosSesion.getString(
+            "correo",
+            ""
+        ) ?: ""
+
+        val nombreLimpio = nuevoNombre.trim()
+
+        if (
+            !datosSesion.getBoolean("sesionActiva", false) ||
+            correo.isBlank() ||
+            nombreLimpio.length < 2 ||
+            nombreLimpio.length > 80 ||
+            correo == "usuario@fitlife.com"
+        ) {
+            return false
+        }
+
+        val usuario = obtenerUsuario(
+            context,
+            correo
+        ) ?: return false
+
+        usuario.put(
+            "nombre",
+            nombreLimpio
+        )
+
+        val guardado = almacenamiento(context).edit()
+            .putString(
+                "usuario_$correo",
+                usuario.toString()
+            )
+            .commit()
+
+        if (!guardado) {
+            return false
+        }
+
+        datosSesion.edit()
+            .putString("nombre", nombreLimpio)
+            .apply()
+
+        return true
+    }
+
+    @Synchronized
+    fun cambiarContrasena(
+        context: Context,
+        contrasenaActual: String,
+        nuevaContrasena: String
+    ): Boolean {
+
+        val datosSesion = sesion(context)
+
+        val correo = datosSesion.getString(
+            "correo",
+            ""
+        ) ?: ""
+
+        if (
+            !datosSesion.getBoolean("sesionActiva", false) ||
+            correo.isBlank() ||
+            correo == "usuario@fitlife.com" ||
+            nuevaContrasena.length < 6 ||
+            nuevaContrasena.isBlank() ||
+            contrasenaActual == nuevaContrasena
+        ) {
+            return false
+        }
+
+        val usuario = obtenerUsuario(
+            context,
+            correo
+        ) ?: return false
+
+        if (
+            !verificarContrasena(
+                usuario,
+                contrasenaActual
+            )
+        ) {
+            return false
+        }
+
+        protegerContrasena(
+            usuario,
+            nuevaContrasena
+        )
+
+        return almacenamiento(context).edit()
+            .putString(
+                "usuario_$correo",
+                usuario.toString()
+            )
+            .commit()
+    }
+
     private fun guardarSesion(
         context: Context,
         nombre: String,
         correo: String
     ) {
 
-        val sesion = context.getSharedPreferences(
-            "FitLife",
-            Context.MODE_PRIVATE
-        )
-
-        sesion.edit()
+        sesion(context).edit()
             .putString("nombre", nombre)
             .putString("correo", correo)
             .putBoolean("sesionActiva", true)
             .apply()
     }
 
+    @Synchronized
     fun cerrarSesion(context: Context) {
 
-        val sesion = context.getSharedPreferences(
-            "FitLife",
-            Context.MODE_PRIVATE
-        )
-
-        sesion.edit()
+        sesion(context).edit()
             .remove("nombre")
             .remove("correo")
             .putBoolean("sesionActiva", false)
